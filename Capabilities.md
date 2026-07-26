@@ -36,7 +36,7 @@ The plugin surfaces, most-to-least widely hosted. "Hosts" counts backends that l
 | Agents | `agents/**/*.md` | 13 | [Agents](Capability-Agents) |
 | Skills | `skills/<name>/SKILL.md` | 13 | [Skills](Capability-Skills) |
 | Instructions | `PluginHost::instructions` (not a tree file) | 2 | [Instructions](Capability-Instructions) |
-| Status line | `PluginHost::statusline` (not a tree file) | 4 | [Status line](Capability-Status-Line) |
+| Status line | `PluginHost::statusline` (not a tree file) | 5 | [Status line](Capability-Status-Line) |
 
 Counts move as coverage lands; the linked page carries the exact per-harness list and the reason
 behind every skip.
@@ -62,7 +62,9 @@ Uniform across all 23 config-merge backends, regardless of capability:
   overwritten.
 - **Idempotent.** A second reconcile with no drift writes zero bytes and reports `NoOp`.
 - **Symmetric remove.** `remove` deletes exactly what `reconcile` wrote and leaves the rest,
-  including a retired-path sweep that only deletes tag-owned files.
+  including a retired-path sweep that only deletes tag-owned files. That covers shape as well as
+  keys: a container our own keys emptied is taken back, and a config file left holding nothing goes
+  with it. A container you were already keeping empty is measured as yours and survives.
 - **Never resurrect / re-enable.** A user who deletes or disables an entry keeps it that way; only an
   explicit `install`/`update` re-enables.
 

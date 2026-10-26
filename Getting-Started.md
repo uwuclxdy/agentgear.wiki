@@ -65,7 +65,7 @@ Attributes:
 | `github_repo` | required for github | `"owner/repo"` |
 | `agents` | `["claude"]` | which backends `setup` wires; an empty list is rejected at compile time |
 | `embed` | `true` | bake the compressed tree in via `include_bytes!`; set `false` (with `default-features = false` on the crate) for a `default_source = "github"` host that ships no baked tree |
-| `instructions_fn` | none | a path to a `fn() -> Option<String>`, called from `PluginHost::instructions`. Host-authored always-loaded guidance, delivered through each harness's native context channel: opencode gets a dedicated registered file; zed, codex, kilo and kimi get a tagged block in the harness's own global `AGENTS.md`; gemini and qwen-code the same block in their global context files; crush the same block in the global `CRUSH.md` beside `crush.json`; cursor an always-apply rule in `.cursor/rules/`; see [Instructions](Capability-Instructions) |
+| `instructions_fn` | none | a path to a `fn() -> Option<String>`, called from `PluginHost::instructions`. Host-authored always-loaded guidance, delivered through each harness's native context channel: a tagged block in the harness's own always-loaded context file (the `AGENTS.md` family, `GEMINI.md`, `QWEN.md`, `CRUSH.md`, goose's `.goosehints`, copilot-cli's `copilot-instructions.md`); the same block in a plugin-owned file inside a scanned rules dir (cline, augment, kiro); opencode gets a dedicated registered file; cursor an always-apply rule in `.cursor/rules/`; see [Instructions](Capability-Instructions) |
 
 > [!IMPORTANT]
 > Every id in `agents = [...]` needs its cargo feature enabled on the `agentgear` dependency. The feature name is the id (`qwen-code`, `vscode-copilot`), and `claude` is on by default:
@@ -98,7 +98,13 @@ fn main() -> anyhow::Result<()> {
         Some("setup")         => { MyHost::install(Scope::User, Source::Embedded)?; }
         Some("update")        => { MyHost::update(Scope::User)?; }
         Some("uninstall")     => { MyHost::uninstall(Scope::User)?; }
-        Some("self-heal")     => { MyHost::self_heal()?; }
+        Some("self-heal")     => {
+            // SessionStart hook entry: heal only when the pre-check says a
+            // heal would change something.
+            if MyHost::heal_needed_report()?.needed() {
+                MyHost::self_heal()?;
+            }
+        }
         Some("check-restart") => {
             // UserPromptSubmit hook entry: print the reload notice if an update
             // landed that this session has not loaded yet.
@@ -133,7 +139,7 @@ MyHost::install(Scope::Project { path: std::env::current_dir()? }, Source::Embed
 
 Scope support is per backend. One whose `capabilities().scopes` omits `"project"` is skipped silently, and `vscode-copilot` is project-only (user scope skips it the same way). [Scopes & gates](Capability-Scopes) has the per-backend split and the trust gates.
 
-Point the plugin's hooks at subcommands. The `SessionStart` hook calls `MyHost::self_heal()`, a no-op on a healthy install that repairs a broken one without resurrecting an uninstall. The `UserPromptSubmit` hook calls a `check-restart` subcommand wrapping `MyHost::restart_pending()`: after an out-of-band `setup update`, it prints a notice that the running session still has the old plugin loaded and needs a `/reload-plugins`. Claude Code does not hot-reload plugin hooks, so ship the `UserPromptSubmit` hook from your first release. It fires from whatever version the running session already has. Both hooks live in `hooks/hooks.json` at the plugin root:
+Point the plugin's hooks at subcommands. The `SessionStart` hook calls `MyHost::self_heal()`, a no-op on a healthy install that repairs a broken one without resurrecting an uninstall. Gate it on `MyHost::heal_needed_report()?.needed()`, as above: the pre-check reads files and spawns no CLI, so a healthy install skips the heal's `claude` calls. [Types and errors](Types-and-Errors#healneededreport-healneededresult-healneededverdict) has the per-agent verdicts; any non-`claude` agent the pre-check does not skip answers `Needed`, so a host with any such agent detected still heals every session. The `UserPromptSubmit` hook calls a `check-restart` subcommand wrapping `MyHost::restart_pending()`: after an out-of-band `setup update`, it prints a notice that the running session still has the old plugin loaded and needs a `/reload-plugins`. Claude Code does not hot-reload plugin hooks, so ship the `UserPromptSubmit` hook from your first release. It fires from whatever version the running session already has. Both hooks live in `hooks/hooks.json` at the plugin root:
 
 ```json
 {

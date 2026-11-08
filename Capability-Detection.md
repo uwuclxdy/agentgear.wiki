@@ -18,7 +18,7 @@ honors.
 | augment | `auggie` on PATH, or `~/.augment/` | `~/.augment/` | `<cwd>/.augment/` (user-only backend) | none |
 | cline | `cline` on PATH, or `$CLINE_DIR`/`~/.cline`, `~/Documents/Cline`, legacy globalStorage | `$CLINE_DIR` else `~/.cline` + `~/Documents/Cline/` | `.cline/` + `.clinerules/` at repo root | `CLINE_MCP_SETTINGS_PATH` → `CLINE_DATA_DIR` → `CLINE_DIR` |
 | codex | `codex` on PATH, or `~/.codex`/`$CODEX_HOME` dir | `~/.codex/` | `<cwd>/.codex/`, trust-gated | `CODEX_HOME` (checked first) |
-| copilot-cli | `copilot` on PATH only (version floor 1.0.71) | `~/.copilot/` | none targeted (user-only install) | `COPILOT_HOME` (replaces the whole path) |
+| copilot-cli | `copilot` on PATH only (version floor 1.0.92) | `~/.copilot/` | none targeted (user-only install) | `COPILOT_HOME` (replaces the whole path) |
 | crush | `crush` on PATH, or `~/.config/crush` | `~/.config/crush` (Win `%LOCALAPPDATA%\crush`) | `<project>/crush.json` (walks cwd→git root) | `CRUSH_GLOBAL_CONFIG` (dir) |
 | cursor | `cursor-agent`/`cursor` on PATH, else `~/.cursor` | `~/.cursor` (HOME-keyed) | `<cwd>/.cursor`, no gate | none |
 | devin | `devin` on PATH, or `~/.config/devin`, or project `.devin/`/`.cognition/` | `~/.config/devin` (Win `%APPDATA%\devin`) | `.devin/` under cwd | — |
@@ -50,13 +50,7 @@ omp's `PI_CODING_AGENT_DIR`, and crush's higher-precedence `$XDG_DATA_HOME/crush
 (`CRUSH_GLOBAL_DATA`) — a known limitation if a user sets one. HOME-based backends (gemini, cursor,
 droid, augment) take no override.
 
-An override set to the **empty string** is a special case worth knowing, because the tools disagree
-about it. `claude` and `copilot` both read an empty value as the config dir itself, resolving
-`settings.json` against the current working directory. agentgear once refused that input — the
-guard lived on the retired status-line slot's config-dir resolver, and it is gone with that wiring;
-nothing in agentgear resolves either override anymore, so the input is simply never read and the
-CLIs resolve their own paths. Other backends still read an empty override as unset and fall back to
-their default root; what their tools do with an empty value has not been probed.
+An override set to the **empty string** is a special case worth knowing, because the tools disagree about it. `claude` reads an empty `CLAUDE_CONFIG_DIR` as the config dir itself, resolving `settings.json` against the current working directory; agentgear's claude backend classifies an empty `CLAUDE_CONFIG_DIR` as that same cwd-relative reading, and a heal reports it rather than guessing the dir. The backends that resolve a harness home read an empty override as unset and fall back to their default root, and every tool probed so far agrees: codex ignores an empty `CODEX_HOME` and reads `~/.codex` (live-proven 2026-11-07, codex-cli 0.166.0); opencode ignores an empty `XDG_CONFIG_HOME` and reads `~/.config/opencode` (live-proven 2026-11-08, opencode 1.19.4); kilo ignores an empty `XDG_CONFIG_HOME` and reads `~/.config/kilo` (live-proven 2026-11-08, kilo 7.8.18); copilot ignores an empty `COPILOT_HOME` and reads `~/.copilot` (live-proven 2026-11-08, Copilot CLI 1.0.104). One divergence, closed by a reject: kimi reads a set-but-empty `KIMI_CODE_HOME` literally as its home root and cannot start against it (`mkdir ''` fails before kimi creates anything), so agentgear refuses to resolve paths under it rather than silently serving `~/.kimi-code` (live-proven 2026-11-08, kimi-code 2.5.2 bundle / self-reported 2.5.1). Still unprobed: qwen, kiro, crush, goose, the pi pair (pi and omp), amp, devin and zed.
 
 ## See also
 
